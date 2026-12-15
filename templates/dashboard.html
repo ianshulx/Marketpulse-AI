@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketPulse AI — Stock & Quant Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-6">
+      <div>
+        <h1 class="text-3xl font-bold text-blue-400">MarketPulse AI</h1>
+        <p class="text-slate-400 text-sm">Quantitative Stock Analytics, SQL Risk Metrics & Gemini Financial Intelligence</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="exportReport('xlsx')" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg text-sm font-semibold">Export Excel (.xlsx)</button>
+        <button onclick="exportReport('csv')" class="bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-sm font-semibold">Export CSV</button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 my-6 bg-slate-900 p-4 rounded-xl border border-slate-800">
+      <div class="md:col-span-2">
+        <label class="block text-xs text-slate-400 mb-1">Stock Tickers (comma-separated)</label>
+        <input id="symbolsInput" type="text" value="RELIANCE.NS, TCS.NS, INFY.NS"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Period</label>
+        <select id="periodInput" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+          <option value="6mo">6 Months</option>
+          <option value="1y" selected>1 Year</option>
+          <option value="3y">3 Years</option>
+        </select>
+      </div>
+      <div class="flex items-end">
+        <button onclick="runAnalysis()" id="analyzeBtn"
+          class="w-full bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-sm font-semibold">
+          Run Quant Analysis
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div id="kpiGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"></div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <div class="lg:col-span-2 bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Price Trend, SMA (20/50) & Drawdown</h2>
+        <img id="priceChart" class="w-full rounded-lg hidden" alt="Price & Drawdown Chart" />
+      </div>
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <h2 class="text-sm font-semibold text-slate-300 mb-3">Return Correlation Heatmap</h2>
+        <img id="heatmapChart" class="w-full rounded-lg hidden" alt="Correlation Heatmap" />
+      </div>
+    </div>
+
+    <!-- Gemini AI Analyst -->
+    <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold text-blue-400">Gemini AI Financial Analyst</h2>
+        <button onclick="generateBrief()" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg text-xs font-semibold">
+          Generate Executive Brief
+        </button>
+      </div>
+      <div id="aiBriefBox" class="text-sm text-slate-300 space-y-2 mb-4"></div>
+      <div class="flex gap-2">
+        <input id="aiQuestion" type="text" placeholder="Ask about volatility, Sharpe ratio, drawdown, or correlation..."
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <button onclick="askAI()" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-sm font-semibold">Ask AI</button>
+      </div>
+      <p id="aiAnswer" class="mt-3 text-sm text-emerald-300"></p>
+    </div>
+  </div>
+
+  <script>
+    function getSymbols() {
+      return document.getElementById("symbolsInput").value.split(",").map(s => s.trim()).filter(Boolean);
+    }
+
+    async function runAnalysis() {
+      const btn = document.getElementById("analyzeBtn");
+      btn.textContent = "Analyzing...";
+      const res = await fetch("/api/analyze/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbols: getSymbols(), period: document.getElementById("periodInput").value, sync: true })
+      });
+      const data = await res.json();
+      btn.textContent = "Run Quant Analysis";
+      if (!res.ok) return alert(data.error || "Analysis failed");
+
+      document.getElementById("kpiGrid").innerHTML = data.kpis.map(k => `
+        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-blue-400">${k.symbol}</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-800">${k.trend_signal}</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">${k.name}</p>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>Close: <span class="font-semibold">${k.latest_price} ${k.currency}</span></div>
+            <div>Return: <span class="font-semibold ${k.total_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${k.total_return_pct}%</span></div>
+            <div>Volatility: <span class="font-semibold">${k.annualized_volatility_pct}%</span></div>
+            <div>Max DD: <span class="font-semibold text-rose-400">${k.max_drawdown_pct}%</span></div>
+            <div>Sharpe: <span class="font-semibold">${k.sharpe_ratio}</span></div>
+            <div>RSI (14): <span class="font-semibold">${k.latest_rsi_14 ?? 'N/A'}</span></div>
+          </div>
+        </div>
+      `).join("");
+
+      const pImg = document.getElementById("priceChart");
+      pImg.src = "data:image/png;base64," + data.charts.price_drawdown_base64;
+      pImg.classList.remove("hidden");
+
+      const hImg = document.getElementById("heatmapChart");
+      if (data.charts.correlation_heatmap_base64) {
+        hImg.src = "data:image/png;base64," + data.charts.correlation_heatmap_base64;
+        hImg.classList.remove("hidden");
+      }
+    }
+
+    async function generateBrief() {
+      const box = document.getElementById("aiBriefBox");
+      box.innerHTML = "<p class='text-slate-400'>Generating Gemini executive brief...</p>";
+      const res = await fetch("/api/ai-brief/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbols: getSymbols() })
+      });
+      const data = await res.json();
+      if (!res.ok) return box.innerHTML = `<p class='text-rose-400'>${data.error}</p>`;
+      const b = data.brief;
+      box.innerHTML = `
+        <p class="font-semibold text-white">${b.headline}</p>
+        <p><span class="text-blue-400 font-semibold">Trend:</span> ${b.trend_assessment}</p>
+        <p><span class="text-amber-400 font-semibold">Risk:</span> ${b.risk_profile}</p>
+        <p><span class="text-emerald-400 font-semibold">Takeaway:</span> ${b.actionable_insight}</p>
+      `;
+    }
+
+    async function askAI() {
+      const q = document.getElementById("aiQuestion").value.trim();
+      if (!q) return;
+      const ans = document.getElementById("aiAnswer");
+      ans.textContent = "Thinking...";
+      const res = await fetch("/api/ai-brief/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbols: getSymbols(), question: q })
+      });
+      const data = await res.json();
+      ans.textContent = res.ok ? data.answer : (data.error || "Error");
+    }
+
+function exportReport(fmt) {
+      const syms = encodeURIComponent(getSymbols().join(","));
+      window.location.href = `/api/export/?symbols=${syms}&file_type=${fmt}`;
+    }
+
+    window.onload = runAnalysis;
+  </script>
+</body>
+</html>
