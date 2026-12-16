@@ -20,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ikp*ac=^!7a!b*jcsmhd@2#8x6_812p5&f9%6$_6!no%b3+kc0'
+SECRET_KEY = '################'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -142,7 +142,7 @@ env_path = BASE_DIR / ".env"
 if env_path.exists():
     environ.Env.read_env(str(env_path), overwrite=True)
 
-GEMINI_API_KEY = env("AQ.Ab8RN6KHcuQfdUFdrnmH0VwT7Xwuhcbq3wD3Dnm3k9eyF6iDsA", default="") or os.environ.get("AQ.Ab8RN6KHcuQfdUFdrnmH0VwT7Xwuhcbq3wD3Dnm3k9eyF6iDsA", "")
+GEMINI_API_KEY = env("###############", default="") or os.environ.get("################################", "")
 # TEMPLATES mein DIRS update karein:
 TEMPLATES = [
     {
